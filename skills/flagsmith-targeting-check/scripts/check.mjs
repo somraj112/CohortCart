@@ -1,0 +1,1 @@
+// Flagsmith targeting check script.
