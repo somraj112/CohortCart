@@ -8,9 +8,10 @@ const deliveryOptions = [
 const addressFields = [
   { name: "name", label: "Full name", autocomplete: "name", max: 100 },
   { name: "address", label: "Street address", autocomplete: "street-address", max: 150, hint: "Include an apartment or unit number if needed." },
-  { name: "city", label: "City", autocomplete: "address-level2", max: 80 },
-  { name: "region", label: "State", autocomplete: "address-level1", max: 40 },
-  { name: "postalCode", label: "ZIP code", autocomplete: "postal-code", max: 10, hint: "Use 5 digits or ZIP+4, such as 94103 or 94103-1234." },
+  { name: "city", label: "City or locality", autocomplete: "address-level2", max: 80 },
+  { name: "region", label: "State or region", autocomplete: "address-level1", max: 80, optional: true, hint: "Optional" },
+  { name: "country", label: "Country or territory", autocomplete: "country-name", max: 100 },
+  { name: "postalCode", label: "Postal code", autocomplete: "postal-code", max: 24, optional: true, hint: "Optional. Use your local PIN, ZIP, or postcode." },
 ];
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -26,14 +27,20 @@ export function shippingCost(delivery, free) {
 export function readCheckout(form) {
   const address = {};
   const errors = {};
-  for (const { name, label, max } of addressFields) {
+  for (const { name, label, max, optional } of addressFields) {
     const value = (form.get(name) ?? "").trim();
     address[name] = value.slice(0, max);
-    if (!value) errors[name] = `Enter your ${label.toLowerCase()}.`;
+    if (!value && !optional) errors[name] = `Enter your ${label.toLowerCase()}.`;
     else if (value.length > max) errors[name] = `Use ${max} characters or fewer.`;
   }
-  if (address.postalCode && !errors.postalCode && !/^\d{5}(?:-\d{4})?$/.test(address.postalCode)) {
-    errors.postalCode = "Enter a US ZIP code in the format 94103 or 94103-1234.";
+  if (address.postalCode && !errors.postalCode) {
+    const country = address.country.toLowerCase().replaceAll(".", "");
+    if (["india", "in"].includes(country) && !/^\d{3} ?\d{3}$/.test(address.postalCode)) {
+      errors.postalCode = "Enter a six-digit Indian PIN code, such as 832101.";
+    } else if (["united states", "united states of america", "us", "usa"].includes(country) &&
+      !/^\d{5}(?:-\d{4})?$/.test(address.postalCode)) {
+      errors.postalCode = "Enter a US ZIP code in the format 94103 or 94103-1234.";
+    }
   }
 
   const delivery = form.get("delivery");
@@ -43,12 +50,12 @@ export function readCheckout(form) {
   return { address, delivery: errors.delivery ? "standard" : delivery, errors };
 }
 
-function renderField({ name, label, autocomplete, max, hint }, address, errors) {
+function renderField({ name, label, autocomplete, max, hint, optional }, address, errors) {
   const description = [hint && `${name}-hint`, errors[name] && `${name}-error`].filter(Boolean).join(" ");
   return `<div class="field field-${name}">
     <label for="${name}">${label}</label>
     <input id="${name}" name="${name}" value="${escapeHtml(address[name] ?? "")}"
-      autocomplete="${autocomplete}" maxlength="${max}" required
+      autocomplete="${autocomplete}" maxlength="${max}"${optional ? "" : " required"}
       ${description ? `aria-describedby="${description}"` : ""}
       ${errors[name] ? 'aria-invalid="true"' : ""}>
     ${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}
@@ -92,18 +99,19 @@ function renderSummary({ delivery, free, editable, action = "" }) {
 
 function renderAddress({ address, delivery, free, errors, review }) {
   const heading = review ? "Shipping details" : "Shipping address";
+  const locality = [address.city, address.region].filter(Boolean).join(", ");
+  const localityAndPostalCode = [locality, address.postalCode].filter(Boolean).join(" ");
   return `<section class="card" aria-labelledby="shipping-heading">
     <h2 id="shipping-heading">${heading}</h2>
     ${review ? `<address>
       <strong>${escapeHtml(address.name)}</strong><br>
       ${escapeHtml(address.address)}<br>
-      ${escapeHtml(address.city)}, ${escapeHtml(address.region)} ${escapeHtml(address.postalCode)}<br>
-      United States
+      ${escapeHtml(localityAndPostalCode)}<br>
+      ${escapeHtml(address.country)}
     </address>
     ${addressFields.map(({ name }) => `<input type="hidden" name="${name}" value="${escapeHtml(address[name])}">`).join("")}
     <input type="hidden" name="delivery" value="${delivery}">` :
-    `<p class="address-note">United States delivery</p>
-    <div class="fields">${addressFields.map(field => renderField(field, address, errors)).join("")}</div>
+    `<div class="fields">${addressFields.map(field => renderField(field, address, errors)).join("")}</div>
     ${renderDeliveryOptions({ delivery, free, errors })}`}
     ${deliveryOptions.map(({ value }) => `<input type="hidden" name="${value}_quote" value="${shippingCost(value, free)}">`).join("")}
   </section>`;
