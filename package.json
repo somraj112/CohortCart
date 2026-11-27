@@ -2,5 +2,9 @@
   "name": "cohortcart",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "start": "node app/server.mjs",
+    "test": "node --test"
+  }
 }

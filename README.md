@@ -1,1 +1,15 @@
 # CohortCart
+
+CohortCart is a demo shop for comparing two-step and one-page checkout. Both layouts sell the same canvas tote and use the same shipping options and address validation.
+
+## Run locally
+
+Use Node.js 20.19 or newer. No dependency install is needed.
+
+```sh
+npm start
+```
+
+Open [the checkout](http://127.0.0.1:3000/checkout) and use **Preview layout** to switch between **Two-step** and **One-page**. Checkout confirms simulated orders without charging or shipping anything.
+
+Run `npm test` to verify both checkout paths. See the [demo guide](docs/demo.md) for a walkthrough.
