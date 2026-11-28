@@ -20,3 +20,7 @@ Run `npm test` to verify both checkout paths. See the [demo guide](docs/demo.md)
 Use `CHECKOUT_MODE=flagsmith` to assign layouts through `checkout_flow`. The [Flagsmith setup guide](docs/flagsmith.md) covers the experiment and staging environments and the demo shopper profiles.
 
 See the [pilot checkout experiment](docs/experiment.md) for the observed results and reproduction commands.
+
+## Check the staging audience
+
+Run `npm run check:staging` to evaluate the checkout policy against Flagsmith. The [Track 4 walkthrough](docs/demo.md#track-4-targeting-regression) includes the live stale-opt-in counterexample, verified restoration and measured agent usage.

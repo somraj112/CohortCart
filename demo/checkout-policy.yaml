@@ -1,1 +1,18 @@
-# Demo checkout policy.
+environment: Checkout Staging
+environmentKeySha256: 52a739c51f445b538000be3305062384ed0e85b4b94a82877e57d4cb00a87369
+project: 56892
+feature: checkout_flow
+booleanTraits: [signed_in, pilot_opt_in]
+cases:
+  - identity: guest
+    when: {signed_in: false, pilot_opt_in: false}
+    expect: {enabled: true, value: two_step}
+  - identity: signed-in
+    when: {signed_in: true, pilot_opt_in: false}
+    expect: {enabled: true, value: two_step}
+  - identity: guest-stale-opt-in
+    when: {signed_in: false, pilot_opt_in: true}
+    expect: {enabled: true, value: two_step}
+  - identity: pilot
+    when: {signed_in: true, pilot_opt_in: true}
+    expect: {enabled: true, value: one_page}

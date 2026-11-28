@@ -14,3 +14,32 @@ To demonstrate validation, enter **India** and PIN `83210`. The form flags the P
 The $32 canvas tote costs $36 with standard delivery or $41 with express. The summary updates when you change the delivery method. If the quoted price changes before you place an order, checkout shows the latest total for you to confirm.
 
 Optional Flagsmith shipping offer: enable the boolean `free_shipping` flag for the intended identities. Copy `.env.example` to `.env`, set `FLAGSMITH_ENVIRONMENT_KEY`, and run `node --env-file=.env app/server.mjs`. A missing key or unavailable flag service uses the standard rate. To use Flagsmith to choose the layout too, follow the [Flagsmith setup guide](flagsmith.md).
+
+## Track 4 targeting regression
+
+Install with `npm ci`, sign into the management CLI with `npx --no-install flagsmith login`, and keep the staging SDK environment key in the ignored `.env.staging`. Run `npm run --silent check:staging`. The [agent skill](../skills/flagsmith-targeting-check/SKILL.md) inspects the live configuration and evaluates the four named cases in the [checkout policy](../demo/checkout-policy.yaml). It binds the staging key by its SHA-256 fingerprint. Transient evaluations send synthetic identities and boolean traits.
+
+### Verified live walkthrough
+
+In project 56892 the demo checked that segment 1207702 applied only to Checkout Staging's checkout_flow. After approval it temporarily removed the signed-in condition, recorded all four evaluations, restored the original rule tree and repeated the same checks.
+
+| Identity | Signed in | Opted in | Baseline | With condition removed | Restored |
+| --- | --- | --- | --- | --- | --- |
+| guest | false | false | two_step | two_step | two_step |
+| signed-in | true | false | two_step | two_step | two_step |
+| guest-stale-opt-in | false | true | two_step | **one_page** | two_step |
+| pilot | true | true | one_page | one_page | one_page |
+
+The counterexample isolates the audience leak. The eligible pilot also verifies that the restoration preserved access. Coverage is limited to the four explicit identities with both traits present and boolean-valued.
+
+Preview with `npm run demo:targeting`. Once the operator approves the temporary change and restoration, run `npm run demo:targeting -- --apply-and-restore`. The harness verifies the clean starting state, sole flag attachment, counterexample, original rule tree and restored evaluations. The checker itself is read-only. If the process is forcibly terminated during the temporary change, inspect checkout-staging-pilot and restore its ALL rule requiring both signed_in = true and pilot_opt_in = true before running another demo.
+
+### Measured agent usage
+
+The following read-only run passed a freshly generated staging report to Codex for interpretation. The CLI projections include only the override counts, segment IDs, rule trees and observed flag fields needed for the check. Codex reported **60,822 input tokens** (45,056 cached) and **192 output tokens**. These figures include the agent session context and cover the baseline interpretation. The mutation and restoration harness runs separately.
+
+```sh
+npm run --silent check:staging | codex exec --ephemeral --sandbox read-only --json \
+  'Read skills/flagsmith-targeting-check/SKILL.md. Interpret the live staging checker report on stdin. State the verdict, coverage and layouts in one sentence. Do not change anything.' \
+  | jq -c 'select(.type=="turn.completed" or .item.type=="agent_message" or .type=="turn.failed")'
+```
