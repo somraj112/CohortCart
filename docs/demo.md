@@ -13,4 +13,4 @@ To demonstrate validation, enter **India** and PIN `83210`. The form flags the P
 
 The $32 canvas tote costs $36 with standard delivery or $41 with express. The summary updates when you change the delivery method. If the quoted price changes before you place an order, checkout shows the latest total for you to confirm.
 
-Optional Flagsmith shipping offer: enable the boolean `free_shipping` flag for the intended identities. Copy `.env.example` to `.env`, set `FLAGSMITH_ENVIRONMENT_KEY`, and run `node --env-file=.env app/server.mjs`. Each browser receives a shopper cookie. A missing key or unavailable flag service uses the standard rate. Checkout layout selection in this demo uses the local preview control.
+Optional Flagsmith shipping offer: enable the boolean `free_shipping` flag for the intended identities. Copy `.env.example` to `.env`, set `FLAGSMITH_ENVIRONMENT_KEY`, and run `node --env-file=.env app/server.mjs`. A missing key or unavailable flag service uses the standard rate. To use Flagsmith to choose the layout too, follow the [Flagsmith setup guide](flagsmith.md).

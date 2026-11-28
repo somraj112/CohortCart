@@ -1,9 +1,9 @@
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { checkoutFlows, readCheckout, renderCheckout, shippingCost } from "./checkout.mjs";
-import { freeShipping } from "./flagsmith.mjs";
+import { checkoutFlows, readCheckout, renderCheckout, shippingCost, shopperProfiles } from "./checkout.mjs";
+import { evaluateCheckout, freeShipping } from "./flagsmith.mjs";
 
 const assets = new Map([
   ["/checkout.css", { type: "text/css; charset=utf-8", data: await readFile(new URL("./public/checkout.css", import.meta.url)) }],
@@ -29,7 +29,19 @@ function sendCheckout(res, status, state) {
   res.writeHead(status, { "Content-Type": "text/html; charset=utf-8" }).end(renderCheckout(state));
 }
 
-export function checkoutServer(resolveOffer = freeShipping) {
+export function checkoutServer(resolveOffer = freeShipping, {
+  mode = process.env.CHECKOUT_MODE || "preview",
+  key = process.env.FLAGSMITH_ENVIRONMENT_KEY,
+  apiUrl = process.env.FLAGSMITH_SDK_API_URL,
+  request = fetch,
+} = {}) {
+  const live = mode === "flagsmith";
+  if (!["preview", "flagsmith"].includes(mode)) throw new Error("CHECKOUT_MODE must be preview or flagsmith.");
+  if (live && !key?.trim()) throw new Error("Set FLAGSMITH_ENVIRONMENT_KEY to run the Flagsmith checkout.");
+  const signingKey = randomBytes(32);
+  const signAssignment = (identifier, flow) =>
+    `${flow}.${createHmac("sha256", signingKey).update(`${identifier}:${flow}`).digest("base64url")}`;
+
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
@@ -48,18 +60,37 @@ export function checkoutServer(resolveOffer = freeShipping) {
         return;
       }
 
-      const flow = url.searchParams.get("flow") ?? "two_step";
+      let flow = live ? "two_step" : url.searchParams.get("flow") ?? "two_step";
       if (!checkoutFlows.includes(flow)) {
         res.writeHead(400).end("Choose the two_step or one_page checkout.");
         return;
       }
       res.setHeader("Cache-Control", "no-store");
-      const shopper = req.headers.cookie?.match(/(?:^|;\s*)shopper=([a-f0-9-]{36})(?:;|$)/)?.[1];
-      const identifier = shopper ?? randomUUID();
-      if (!shopper) res.setHeader("Set-Cookie", `shopper=${identifier}; Path=/; HttpOnly; SameSite=Lax`);
+      const profile = live ? url.searchParams.get("shopper") ?? "guest" : null;
+      if (live && !Object.hasOwn(shopperProfiles, profile)) {
+        res.writeHead(400).end("Choose a demo shopper profile.");
+        return;
+      }
+      const previousId = req.headers.cookie?.match(/(?:^|;\s*)shopper=([a-f0-9-]{36})(?:;|$)/)?.[1];
+      const newShopper = live && req.method === "GET" && url.searchParams.get("new") === "1";
+      const shopperId = newShopper ? randomUUID() : previousId ?? randomUUID();
+      if (shopperId !== previousId) res.setHeader("Set-Cookie", `shopper=${shopperId}; Path=/; HttpOnly; SameSite=Lax`);
+      if (newShopper) {
+        res.writeHead(303, { Location: `/checkout?shopper=${profile}` }).end();
+        return;
+      }
+      const identifier = live ? `${profile}-${shopperId}` : shopperId;
+      const getFlags = () => evaluateCheckout(identifier, shopperProfiles[profile].traits, { key, apiUrl, request });
 
       if (req.method === "GET") {
-        sendCheckout(res, 200, { flow, free: await resolveOffer(identifier) });
+        if (live) {
+          const { flow, free, usingFallback } = await getFlags();
+          sendCheckout(res, 200, {
+            flow, free, shopper: { profile, usingFallback, assignment: signAssignment(identifier, flow) },
+          });
+        } else {
+          sendCheckout(res, 200, { flow, free: await resolveOffer(identifier) });
+        }
         return;
       }
 
@@ -73,6 +104,22 @@ export function checkoutServer(resolveOffer = freeShipping) {
         res.writeHead(413).end("Checkout form is too large.");
         return;
       }
+      let shopper;
+      if (live) {
+        // Keep the layout assigned when the form opened, even if the flag changes before submit.
+        const assignment = form.get("assignment") ?? "";
+        const [assignedFlow] = assignment.split(".", 1);
+        const actual = Buffer.from(assignment);
+        const expected = Buffer.from(signAssignment(identifier, assignedFlow));
+        if (!checkoutFlows.includes(assignedFlow) || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+          res.writeHead(409, { "Content-Type": "text/html; charset=utf-8" }).end(
+            `<p>Your checkout session has expired. <a href="/checkout?shopper=${profile}">Start checkout again</a>.</p>`,
+          );
+          return;
+        }
+        flow = assignedFlow;
+        shopper = { profile, assignment };
+      }
       const action = form.get("action");
       const actions = flow === "two_step" ? ["review", "edit", "order"] : ["order"];
       if (!actions.includes(action)) {
@@ -81,8 +128,8 @@ export function checkoutServer(resolveOffer = freeShipping) {
       }
 
       const { address, delivery, errors } = readCheckout(form);
-      const free = await resolveOffer(identifier);
-      const state = { flow, free, address, delivery, errors };
+      const free = live ? (await getFlags()).free : await resolveOffer(identifier);
+      const state = { flow, free, address, delivery, errors, shopper };
       if (action === "edit") {
         sendCheckout(res, 200, state);
       } else if (Object.keys(errors).length) {

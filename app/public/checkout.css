@@ -53,10 +53,11 @@ h2 { margin: 0 0 1.15rem; font-size: 1.75rem; line-height: 1.15; letter-spacing:
 .steps [aria-current] { color: var(--accent); font-weight: 700; }
 
 .preview { display: grid; gap: .4rem; }
-.preview div { display: flex; padding: .22rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); }
+.preview div { display: flex; flex-wrap: wrap; padding: .22rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); }
 .preview a { padding: .42rem .7rem; border-radius: .35rem; font-size: .86rem; text-decoration: none; }
 .preview a:hover { text-decoration: underline; }
 .preview a[aria-current] { background: var(--accent); color: white; }
+.preview .new-shopper { width: fit-content; padding: .15rem 0; text-decoration: underline; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1.53fr) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
 .card { padding: clamp(1.15rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: .85rem; background: var(--paper); }

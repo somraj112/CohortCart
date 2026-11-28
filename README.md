@@ -13,3 +13,7 @@ npm start
 Open [the checkout](http://127.0.0.1:3000/checkout) and use **Preview layout** to switch between **Two-step** and **One-page**. Checkout confirms simulated orders without charging or shipping anything.
 
 Run `npm test` to verify both checkout paths. See the [demo guide](docs/demo.md) for a walkthrough.
+
+## Flagsmith targeting
+
+Use `CHECKOUT_MODE=flagsmith` to assign layouts through `checkout_flow`. The [Flagsmith setup guide](docs/flagsmith.md) covers the experiment and staging environments and the demo shopper profiles.

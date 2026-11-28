@@ -18,6 +18,12 @@ const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "
 const escapeHtml = value => value.replace(/[&<>"']/g, character => entities[character]);
 
 export const checkoutFlows = ["two_step", "one_page"];
+export const shopperProfiles = {
+  guest: { label: "Guest", traits: { signed_in: false, pilot_opt_in: false } },
+  "signed-in": { label: "Signed in", traits: { signed_in: true, pilot_opt_in: false } },
+  pilot: { label: "Pilot", traits: { signed_in: true, pilot_opt_in: true } },
+  "guest-stale-opt-in": { label: "Guest with stale opt-in", traits: { signed_in: false, pilot_opt_in: true } },
+};
 
 export function shippingCost(delivery, free) {
   if (delivery === "express") return 900;
@@ -117,12 +123,14 @@ function renderAddress({ address, delivery, free, errors, review }) {
   </section>`;
 }
 
-export function renderCheckout({ flow, delivery = "standard", free, stage = "address", address = {}, errors = {}, notice }) {
+export function renderCheckout({
+  flow, delivery = "standard", free, stage = "address", address = {}, errors = {}, notice, shopper,
+}) {
   const review = stage === "review";
   const confirmed = stage === "confirmed";
   const onePage = flow === "one_page";
   const title = confirmed ? "Order confirmed" : review ? "Review your order" : "Checkout";
-  const checkoutUrl = `/checkout?flow=${flow}`;
+  const checkoutUrl = shopper ? `/checkout?shopper=${shopper.profile}` : `/checkout?flow=${flow}`;
   const hasErrors = Object.keys(errors).length > 0;
   const placeOrder = review || onePage;
   const action = `<div class="actions">
@@ -144,7 +152,7 @@ export function renderCheckout({ flow, delivery = "standard", free, stage = "add
   <header class="site-header"><div class="header-inner">
     <a class="brand" href="${checkoutUrl}">CohortCart</a><span>Demo store</span>
   </div></header>
-  <main>
+  <main data-checkout-flow="${flow}">
     <div class="page-header">
       <div>
         ${!confirmed && !onePage ? `<ol class="steps" aria-label="Checkout progress">
@@ -153,7 +161,12 @@ export function renderCheckout({ flow, delivery = "standard", free, stage = "add
         </ol>` : ""}
         <h1>${title}</h1>
       </div>
-      ${stage === "address" ? `<nav class="preview" aria-label="Preview checkout layout">
+      ${stage === "address" && shopper ? `<nav class="preview" aria-label="Demo shopper">
+        <span>Demo shopper</span>
+        <div>${Object.entries(shopperProfiles).map(([profile, { label }]) =>
+          `<a href="/checkout?shopper=${profile}"${profile === shopper.profile ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</div>
+        <a class="new-shopper" href="${checkoutUrl}&amp;new=1">Start as a new shopper</a>
+      </nav>` : stage === "address" ? `<nav class="preview" aria-label="Preview checkout layout">
         <span>Preview layout</span>
         <div>
           <a href="/checkout?flow=two_step"${onePage ? "" : ' aria-current="page"'}>Two-step</a>
@@ -161,6 +174,8 @@ export function renderCheckout({ flow, delivery = "standard", free, stage = "add
         </div>
       </nav>` : ""}
     </div>
+    ${stage === "address" && shopper?.usingFallback ?
+      '<p role="status" class="notice">Flagsmith did not return a checkout layout. Using two-step checkout.</p>' : ""}
     ${hasErrors || notice ? `<p role="alert" class="notice">${notice ?? "Check the highlighted fields and try again."}</p>` : ""}
     ${confirmed ? `<div class="layout">
       <section class="card receipt">
@@ -171,6 +186,7 @@ export function renderCheckout({ flow, delivery = "standard", free, stage = "add
       ${renderSummary({ delivery, free })}
     </div>` :
     `<form class="layout${review ? "" : " editable"}" method="post" action="${checkoutUrl}">
+      ${shopper ? `<input type="hidden" name="assignment" value="${shopper.assignment}">` : ""}
       ${renderAddress({ address, delivery, free, errors, review })}
       ${renderSummary({ delivery, free, editable: !review, action })}
     </form>
