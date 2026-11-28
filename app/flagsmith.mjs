@@ -53,3 +53,21 @@ export async function evaluateCheckout(identifier, traits, options) {
     usingFallback: !hasLayout && checkout?.enabled !== false,
   };
 }
+
+export async function evaluateExperiment(sdk, identifier, traits) {
+  try {
+    const { flags } = await sdk.getIdentityFlags(identifier, traits, true);
+    const flag = flags.checkout_flow;
+    const valid = flag?.enabled && ["two_step", "one_page"].includes(flag.value);
+    const eligible = traits.signed_in && traits.pilot_opt_in;
+    const flow = eligible && valid ? flag.value : "two_step";
+    const expectedVariant = flow === "two_step" ? "control" : "one_page";
+    const exposed = eligible && valid && flag.experiment?.inExperiment && flag.variant === expectedVariant;
+    return {
+      flow, free: flags.free_shipping?.enabled === true, usingFallback: !valid && flag?.enabled !== false,
+      exposure: exposed ? { identifier, traits, value: flag.variant, metadata: { experiment_id: flag.experiment.id } } : null,
+    };
+  } catch {
+    return { flow: "two_step", free: false, usingFallback: true, exposure: null };
+  }
+}

@@ -10,7 +10,7 @@ Create two distinct segments with an **ALL** rule requiring both `signed_in = tr
 
 | Environment | Segment | `one_page` allocation for this segment |
 | --- | --- | ---: |
-| Checkout Experiment | `checkout-experiment-pilot` | 50% |
+| Checkout Experiment | `checkout-experiment-pilot` | No flag override. Select the segment as the experiment audience. |
 | Checkout Staging | `checkout-staging-pilot` | 100% |
 
 The staging allocation makes the future targeting regression demo deterministic. Keep each segment attached to its designated environment. Avoid identity overrides for these test shoppers, since identity overrides take precedence over segments.
@@ -49,6 +49,6 @@ flagsmith evaluate checkout_flow --identity pilot-smoke \
   --trait signed_in=true --trait pilot_opt_in=true --jq .value
 ```
 
-In clean staging the first command should print `two_step` and the second `one_page`. During experiment setup, use several distinct eligible identities to confirm the split returns both values. Experiment event collection, the warehouse, and the active A/B test are part of Feature 3.
+In clean staging the first command should print `two_step` and the second `one_page`. During experiment setup, use several distinct eligible identities to confirm the split returns both values. See [the experiment report](experiment.md) for SDK event collection and live results.
 
 [Flagsmith CLI evaluation reference](https://flagsmith.github.io/flagsmith-cli/evaluate/)

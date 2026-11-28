@@ -4,9 +4,10 @@ CohortCart is a demo shop for comparing two-step and one-page checkout. Both lay
 
 ## Run locally
 
-Use Node.js 20.19 or newer. No dependency install is needed.
+Use Node.js 20.19 or newer.
 
 ```sh
+npm ci
 npm start
 ```
 
@@ -17,3 +18,5 @@ Run `npm test` to verify both checkout paths. See the [demo guide](docs/demo.md)
 ## Flagsmith targeting
 
 Use `CHECKOUT_MODE=flagsmith` to assign layouts through `checkout_flow`. The [Flagsmith setup guide](docs/flagsmith.md) covers the experiment and staging environments and the demo shopper profiles.
+
+See the [pilot checkout experiment](docs/experiment.md) for the observed results and reproduction commands.

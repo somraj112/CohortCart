@@ -3,7 +3,8 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { checkoutFlows, readCheckout, renderCheckout, shippingCost, shopperProfiles } from "./checkout.mjs";
-import { evaluateCheckout, freeShipping } from "./flagsmith.mjs";
+import { evaluateCheckout, evaluateExperiment, freeShipping } from "./flagsmith.mjs";
+import { Flagsmith } from "@flagsmith/nodejs";
 
 const assets = new Map([
   ["/checkout.css", { type: "text/css; charset=utf-8", data: await readFile(new URL("./public/checkout.css", import.meta.url)) }],
@@ -38,11 +39,14 @@ export function checkoutServer(resolveOffer = freeShipping, {
   const live = mode === "flagsmith";
   if (!["preview", "flagsmith"].includes(mode)) throw new Error("CHECKOUT_MODE must be preview or flagsmith.");
   if (live && !key?.trim()) throw new Error("Set FLAGSMITH_ENVIRONMENT_KEY to run the Flagsmith checkout.");
+  const experiment = live && process.env.CHECKOUT_EXPERIMENT_ENABLED === "true"
+    ? new Flagsmith({ environmentKey: key, ...(apiUrl && { apiUrl }), enableEvents: true, requestTimeoutSeconds: 5 })
+    : null;
   const signingKey = randomBytes(32);
-  const signAssignment = (identifier, flow) =>
-    `${flow}.${createHmac("sha256", signingKey).update(`${identifier}:${flow}`).digest("base64url")}`;
+  const signAssignment = (identifier, flow, enrollment) =>
+    `${flow}.${enrollment}.${createHmac("sha256", signingKey).update(`${identifier}:${flow}:${enrollment}`).digest("base64url")}`;
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
       const asset = assets.get(url.pathname);
@@ -84,9 +88,14 @@ export function checkoutServer(resolveOffer = freeShipping, {
 
       if (req.method === "GET") {
         if (live) {
-          const { flow, free, usingFallback } = await getFlags();
+          const traits = shopperProfiles[profile].traits;
+          const { flow, free, usingFallback, exposure } = experiment
+            ? await evaluateExperiment(experiment, identifier, traits)
+            : await getFlags();
+          const enrollment = exposure ? String(exposure.metadata.experiment_id) : "outside";
+          if (exposure) res.once("finish", () => experiment.trackExposureEvent("checkout_flow", exposure));
           sendCheckout(res, 200, {
-            flow, free, shopper: { profile, usingFallback, assignment: signAssignment(identifier, flow) },
+            flow, free, shopper: { profile, usingFallback, assignment: signAssignment(identifier, flow, enrollment) },
           });
         } else {
           sendCheckout(res, 200, { flow, free: await resolveOffer(identifier) });
@@ -105,18 +114,20 @@ export function checkoutServer(resolveOffer = freeShipping, {
         return;
       }
       let shopper;
+      let enrolled = false;
       if (live) {
         // Keep the layout assigned when the form opened, even if the flag changes before submit.
         const assignment = form.get("assignment") ?? "";
-        const [assignedFlow] = assignment.split(".", 1);
+        const [assignedFlow, enrollment] = assignment.split(".");
         const actual = Buffer.from(assignment);
-        const expected = Buffer.from(signAssignment(identifier, assignedFlow));
+        const expected = Buffer.from(signAssignment(identifier, assignedFlow, enrollment));
         if (!checkoutFlows.includes(assignedFlow) || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
           res.writeHead(409, { "Content-Type": "text/html; charset=utf-8" }).end(
             `<p>Your checkout session has expired. <a href="/checkout?shopper=${profile}">Start checkout again</a>.</p>`,
           );
           return;
         }
+        enrolled = experiment && enrollment !== "outside";
         flow = assignedFlow;
         shopper = { profile, assignment };
       }
@@ -133,10 +144,12 @@ export function checkoutServer(resolveOffer = freeShipping, {
       if (action === "edit") {
         sendCheckout(res, 200, state);
       } else if (Object.keys(errors).length) {
+        if (enrolled) experiment.trackEvent("checkout_error", { identifier });
         sendCheckout(res, 422, state);
       } else if (action === "review") {
         sendCheckout(res, 200, { ...state, stage: "review" });
       } else if (form.get(`${delivery}_quote`) !== String(shippingCost(delivery, free))) {
+        if (enrolled) experiment.trackEvent("checkout_error", { identifier });
         sendCheckout(res, 409, {
           ...state,
           stage: flow === "two_step" ? "review" : "address",
@@ -144,6 +157,7 @@ export function checkoutServer(resolveOffer = freeShipping, {
         });
       } else {
         sendCheckout(res, 200, { ...state, stage: "confirmed" });
+        if (enrolled) experiment.trackEvent("checkout_completed", { identifier });
       }
     } catch (error) {
       if (res.destroyed) return;
@@ -155,9 +169,15 @@ export function checkoutServer(resolveOffer = freeShipping, {
       res.writeHead(500).end("Checkout is temporarily unavailable. Try again.");
     }
   });
+  server.closeExperiment = async () => experiment?.close();
+  return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 3000);
-  checkoutServer().listen(port, "127.0.0.1", () => console.log(`CohortCart at http://127.0.0.1:${port}/checkout`));
+  const server = checkoutServer();
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    process.once(signal, () => server.close(() => server.closeExperiment()));
+  }
+  server.listen(port, "127.0.0.1", () => console.log(`CohortCart at http://127.0.0.1:${port}/checkout`));
 }

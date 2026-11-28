@@ -6,5 +6,8 @@
   "scripts": {
     "start": "node app/server.mjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "^9.5.0"
   }
 }
