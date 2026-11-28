@@ -7,7 +7,8 @@
     "start": "node app/server.mjs",
     "test": "node --test",
     "check:staging": "node --env-file=.env.staging skills/flagsmith-targeting-check/scripts/check.mjs demo/checkout-policy.yaml",
-    "demo:targeting": "node --env-file=.env.staging demo/seed-targeting-bug.mjs"
+    "demo:targeting": "node --env-file=.env.staging demo/seed-targeting-bug.mjs",
+    "repair:staging": "node --env-file=.env.staging skills/flagsmith-targeting-check/scripts/repair.mjs"
   },
   "dependencies": {
     "@flagsmith/nodejs": "^9.5.0"

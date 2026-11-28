@@ -43,3 +43,24 @@ npm run --silent check:staging | codex exec --ephemeral --sandbox read-only --js
   'Read skills/flagsmith-targeting-check/SKILL.md. Interpret the live staging checker report on stdin. State the verdict, coverage and layouts in one sentence. Do not change anything.' \
   | jq -c 'select(.type=="turn.completed" or .item.type=="agent_message" or .type=="turn.failed")'
 ```
+
+## Feature 5 · Approve and verify a repair
+
+The [live repair audit](staging-repair.json) records the approved rule tree, failing evaluation and four post-write evaluations. At 18:23 UTC on 28 November 2026, the stale-opt-in guest went from one_page to two_step, the pilot retained one_page, and the ordinary guest and signed-in shopper without opt-in retained two_step.
+
+1. Run `npm run repair:staging -- preview`. On a healthy environment the result is `already-passing`. To reproduce the bug for a demonstration, first obtain operator approval, then run `npm run demo:targeting -- --hold-for-repair` in a separate terminal. Leave it open during the walkthrough. Press Enter to restore the fixture or finish after verification.
+2. Show the operator the target, counterexample and rule diff. The proposed edit adds signed_in=true to the ALL group that already requires pilot_opt_in=true.
+3. After the operator approves the displayed digest, run `npm run repair:staging -- apply APPROVED_DIGEST`. The command reevaluates the cases, rebuilds the preview, checks the segment's attachments across environments, and re-reads the segment before writing. If a fresh preview differs, review it and obtain fresh approval. The CLI uses separate read and update requests, so an external write between those requests is still possible.
+4. Open the reported JSON file in `.cohortcart/repairs/`. It records the preview before the write and adds the final status and verification afterwards. An applying or verification-required record calls for inspection of the live state. Retrying an already healthy target returns already-passing.
+
+### Repeat the measured agent workflow
+
+From the repository root, run `bash demo/measure-repair.sh preview` and, after human approval, `bash demo/measure-repair.sh apply APPROVED_DIGEST`. Each phase executes the live CLI workflow and supplies the skill and JSON result to a read-only Codex session. The host runs the Flagsmith commands. Codex presents the approval request and the verification summary. Read the usage object in each turn.completed JSON event. Counts depend on the agent version and session context.
+
+| Successful live phase | Input tokens | Cached input (included in input) | Output tokens |
+| --- | ---: | ---: | ---: |
+| Preview and approval briefing | 25,844 | 13,952 | 463 |
+| Apply and verification briefing | 25,613 | 13,952 | 305 |
+| Total | 51,457 | 27,904 | 768 |
+
+These counts cover both agent phases of the demonstrated repair. Fixture setup, engineering work and an earlier unsuccessful benchmark setup are excluded.

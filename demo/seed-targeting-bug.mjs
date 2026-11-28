@@ -1,16 +1,9 @@
 // Dedicated CohortCart fixture. Run through npm so the pinned flagsmith binary is on PATH.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
-const project = "56892";
-const segment = "1207702";
-function cli(args, filter, input) {
-  return JSON.parse(execFileSync("flagsmith", [...args, "--project", project, "--no-input", "--jq", filter],
-    { encoding: "utf8", input, timeout: 30000 }));
-}
-const getSegment = () => cli(["segment", "get", segment], "{name,rules}");
-const setRules = rules => cli(["segment", "update", segment, "--rules", "-", "--yes"], ".rules", JSON.stringify(rules));
+import { getSegment, setRules, verifyDedicatedSegment } from "../skills/flagsmith-targeting-check/scripts/staging.mjs";
 const original = getSegment();
 assert.equal(original.name, "checkout-staging-pilot");
 const clean = original.rules;
@@ -24,13 +17,7 @@ for (const property of ["signed_in", "pilot_opt_in"]) {
   assert.deepEqual(node.conditions, [{ operator: "EQUAL", property, value: "true" }]);
 }
 const broken = { ...clean, rules: clean.rules.filter(r => r.conditions[0].property === "pilot_opt_in") };
-const uses = [];
-for (const env of cli(["environment", "list"], "map({name,api_key})")) {
-  for (const name of cli(["flag", "list", "--environment", env.api_key, "--segment", segment], "map(.feature)")) {
-    uses.push([env.name, name]);
-  }
-}
-assert.deepEqual(uses, [["Checkout Staging", "checkout_flow"]], "Expected a dedicated staging override");
+verifyDedicatedSegment();
 console.log("Checkout Staging / checkout_flow / checkout-staging-pilot: temporarily remove signed_in=true, then restore.");
 async function verify(status) {
   for (let i = 0; i < 8; i++) {
@@ -47,12 +34,31 @@ async function verify(status) {
   }
   throw new Error("Could not verify expected staging status " + status);
 }
-if (process.argv.includes("--apply-and-restore")) {
+const hold = process.argv.includes("--hold-for-repair");
+if (hold || process.argv.includes("--apply-and-restore")) {
   await verify("pass");
   assert.deepEqual(getSegment().rules, clean);
   try {
     setRules(broken);
     await verify("fail");
+    if (hold) {
+      console.log("Fixture ready. Press Enter after the approved repair, or to restore now.");
+      await new Promise(resolve => {
+        function release() {
+          process.stdin.off("data", release);
+          process.stdin.off("end", release);
+          process.off("SIGINT", release);
+          process.off("SIGTERM", release);
+          process.stdin.pause();
+          resolve();
+        }
+        process.stdin.once("data", release);
+        process.stdin.once("end", release);
+        process.once("SIGINT", release);
+        process.once("SIGTERM", release);
+        process.stdin.resume();
+      });
+    }
   } finally {
     const current = getSegment().rules;
     if (JSON.stringify(current) !== JSON.stringify(clean)) {

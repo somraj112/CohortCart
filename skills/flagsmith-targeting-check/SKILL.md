@@ -12,3 +12,9 @@ The policy binds the project, feature and environment key fingerprint. Declare b
 - Exit 2 means inconclusive. Explain which configuration or case could not be checked. Check CLI sign-in, the environment fingerprint and unsupported targeting conditions.
 
 Before any change, show the exact environment, rule edit, affected flag and intended restoration and obtain approval. Re-run the original policy with identical identities after a change. In CohortCart, verifying the eligible pilot still receives one_page catches an accidental global disable.
+
+### Approved CohortCart repair
+
+Run `npm run --silent repair:staging -- preview`. The command recognizes the specific stale-opt-in leak and checks the project-wide attachments of segment 1207702. Show its before and after rules, four case results and approval digest. A passing preview needs no action. For an unrecognized or incomplete result, inspect the evidence before proposing another change.
+
+When the developer approves that exact preview, run `npm run --silent repair:staging -- apply APPROVED_DIGEST`. A different digest means the preview changed. Present the new evidence for a fresh decision. The command re-reads the rules before writing and saves a local JSON audit in .cohortcart/repairs. Read the verification results for both the failing guest and the unaffected identities. If verification fails after a write, inspect current state and the audit before taking further action.

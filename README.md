@@ -24,3 +24,5 @@ See the [pilot checkout experiment](docs/experiment.md) for the observed results
 ## Check the staging audience
 
 Run `npm run check:staging` to evaluate the checkout policy against Flagsmith. The [Track 4 walkthrough](docs/demo.md#track-4-targeting-regression) includes the live stale-opt-in counterexample, verified restoration and measured agent usage.
+
+To preview a repair for the stale-opt-in violation, run `npm run repair:staging -- preview`. The [approval walkthrough](docs/demo.md#feature-5--approve-and-verify-a-repair) includes the commands and measured token usage. The [verified repair audit](docs/staging-repair.json) contains the four live before-and-after evaluations.

@@ -1,0 +1,223 @@
+{
+  "started": "2026-11-28T18:23:03.425Z",
+  "status": "verified",
+  "plan": {
+    "status": "approval-required",
+    "approval": "4a11f679574548780f52d64e65a26e5a880aa7fb9934e2b4be59066d2d7f108d",
+    "target": {
+      "project": "56892",
+      "environment": "Checkout Staging",
+      "feature": "checkout_flow",
+      "segment": "1207702",
+      "name": "checkout-staging-pilot"
+    },
+    "segmentMetadata": {
+      "description": "Signed-in shoppers who opted into the staging checkout pilot.",
+      "feature": null,
+      "id": 1207702,
+      "name": "checkout-staging-pilot"
+    },
+    "before": {
+      "$schema": "https://raw.githubusercontent.com/Flagsmith/flagsmith/main/sdk/evaluation-context.json#/$defs/SegmentRule",
+      "rules": [
+        {
+          "conditions": [
+            {
+              "operator": "EQUAL",
+              "property": "pilot_opt_in",
+              "value": "true"
+            }
+          ],
+          "type": "ANY"
+        }
+      ],
+      "type": "ALL"
+    },
+    "after": {
+      "$schema": "https://raw.githubusercontent.com/Flagsmith/flagsmith/main/sdk/evaluation-context.json#/$defs/SegmentRule",
+      "rules": [
+        {
+          "type": "ANY",
+          "conditions": [
+            {
+              "operator": "EQUAL",
+              "property": "signed_in",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "operator": "EQUAL",
+              "property": "pilot_opt_in",
+              "value": "true"
+            }
+          ],
+          "type": "ANY"
+        }
+      ],
+      "type": "ALL"
+    },
+    "report": {
+      "project": 56892,
+      "environment": "Checkout Staging",
+      "feature": "checkout_flow",
+      "status": "fail",
+      "evaluated": 4,
+      "planned": 4,
+      "issues": [],
+      "results": [
+        {
+          "identity": "guest",
+          "traits": {
+            "signed_in": false,
+            "pilot_opt_in": false
+          },
+          "expected": {
+            "enabled": true,
+            "value": "two_step"
+          },
+          "observed": {
+            "enabled": true,
+            "name": "checkout_flow",
+            "value": "two_step"
+          },
+          "status": "pass"
+        },
+        {
+          "identity": "signed-in",
+          "traits": {
+            "signed_in": true,
+            "pilot_opt_in": false
+          },
+          "expected": {
+            "enabled": true,
+            "value": "two_step"
+          },
+          "observed": {
+            "enabled": true,
+            "name": "checkout_flow",
+            "value": "two_step"
+          },
+          "status": "pass"
+        },
+        {
+          "identity": "guest-stale-opt-in",
+          "traits": {
+            "signed_in": false,
+            "pilot_opt_in": true
+          },
+          "expected": {
+            "enabled": true,
+            "value": "two_step"
+          },
+          "observed": {
+            "enabled": true,
+            "name": "checkout_flow",
+            "value": "one_page"
+          },
+          "status": "fail"
+        },
+        {
+          "identity": "pilot",
+          "traits": {
+            "signed_in": true,
+            "pilot_opt_in": true
+          },
+          "expected": {
+            "enabled": true,
+            "value": "one_page"
+          },
+          "observed": {
+            "enabled": true,
+            "name": "checkout_flow",
+            "value": "one_page"
+          },
+          "status": "pass"
+        }
+      ],
+      "counterexample": "guest-stale-opt-in"
+    }
+  },
+  "verification": {
+    "project": 56892,
+    "environment": "Checkout Staging",
+    "feature": "checkout_flow",
+    "status": "pass",
+    "evaluated": 4,
+    "planned": 4,
+    "issues": [],
+    "results": [
+      {
+        "identity": "guest",
+        "traits": {
+          "signed_in": false,
+          "pilot_opt_in": false
+        },
+        "expected": {
+          "enabled": true,
+          "value": "two_step"
+        },
+        "observed": {
+          "enabled": true,
+          "name": "checkout_flow",
+          "value": "two_step"
+        },
+        "status": "pass"
+      },
+      {
+        "identity": "signed-in",
+        "traits": {
+          "signed_in": true,
+          "pilot_opt_in": false
+        },
+        "expected": {
+          "enabled": true,
+          "value": "two_step"
+        },
+        "observed": {
+          "enabled": true,
+          "name": "checkout_flow",
+          "value": "two_step"
+        },
+        "status": "pass"
+      },
+      {
+        "identity": "guest-stale-opt-in",
+        "traits": {
+          "signed_in": false,
+          "pilot_opt_in": true
+        },
+        "expected": {
+          "enabled": true,
+          "value": "two_step"
+        },
+        "observed": {
+          "enabled": true,
+          "name": "checkout_flow",
+          "value": "two_step"
+        },
+        "status": "pass"
+      },
+      {
+        "identity": "pilot",
+        "traits": {
+          "signed_in": true,
+          "pilot_opt_in": true
+        },
+        "expected": {
+          "enabled": true,
+          "value": "one_page"
+        },
+        "observed": {
+          "enabled": true,
+          "name": "checkout_flow",
+          "value": "one_page"
+        },
+        "status": "pass"
+      }
+    ]
+  },
+  "finished": "2026-11-28T18:23:08.582Z"
+}
