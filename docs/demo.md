@@ -64,3 +64,9 @@ From the repository root, run `bash demo/measure-repair.sh preview` and, after h
 | Total | 51,457 | 27,904 | 768 |
 
 These counts cover both agent phases of the demonstrated repair. Fixture setup, engineering work and an earlier unsuccessful benchmark setup are excluded.
+
+## Fresh-clone verification
+
+On 29 November 2026 we cloned GitHub main at `3c521e5` into an empty temporary directory and ran `npm ci`, `npm test` and `npm start` using Node v25.4.0 and npm 11.19.0. All 17 tests passed. Through the running server on loopback port 43186, a synthetic Indian address reached **Order confirmed** in both layouts. The two-step order also reached **Review your order** before submission. These HTTP checks used the public preview with no project env file.
+
+For the separate authenticated check, the clone temporarily referenced the maintainer's ignored `.env.staging` and existing Flagsmith CLI login. `npm run check:staging` passed all four named profiles with zero reported issues. `npm run repair:staging -- preview` returned `already-passing`. This rehearsal used read-only staging commands and the previously captured Track 1 results.
